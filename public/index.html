@@ -162,6 +162,7 @@
     let cur = 0;
     let isTeacher = false;
     let pollTimer = null;
+    let knownResetGeneration = -1;
 
     // Generate or retrieve a unique client ID
     function getClientId() {
@@ -289,8 +290,8 @@
             body: JSON.stringify({ question: cur, option: i, clientId: clientId })
         })
         .then(r => r.json())
-        .then(allVotes => {
-            draw(allVotes[cur]);
+        .then(data => {
+            draw(data.votes[cur]);
             markVotedLocally(cur);
             updateVoteUI();
         });
@@ -318,7 +319,16 @@
     function fetchVotes() {
         fetch('/api/votes')
             .then(r => r.json())
-            .then(allVotes => draw(allVotes[cur]));
+            .then(data => {
+                if (knownResetGeneration === -1) {
+                    knownResetGeneration = data.resetGeneration;
+                } else if (data.resetGeneration !== knownResetGeneration) {
+                    knownResetGeneration = data.resetGeneration;
+                    clearVotedLocally();
+                    updateVoteUI();
+                }
+                draw(data.votes[cur]);
+            });
     }
 
     function startPolling() {
@@ -353,6 +363,7 @@
     }
 
     function resetVotes() {
+        if (!confirm('هل أنت متأكد أنك تريد مسح جميع الأصوات؟')) return;
         fetch('/api/reset', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

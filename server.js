@@ -9,9 +9,10 @@ const TOTAL_QUESTIONS = 20;
 let votes = Array.from({ length: TOTAL_QUESTIONS }, () => [0, 0, 0, 0]);
 // Track who voted: { "questionIndex": { "clientId": optionIndex } }
 let voted = Array.from({ length: TOTAL_QUESTIONS }, () => ({}));
+let resetGeneration = 0;
 
 app.get("/api/votes", (_req, res) => {
-  res.json(votes);
+  res.json({ votes, resetGeneration });
 });
 
 app.post("/api/vote", (req, res) => {
@@ -27,7 +28,7 @@ app.post("/api/vote", (req, res) => {
       voted[question][clientId] = option;
     }
   }
-  res.json(votes);
+  res.json({ votes, resetGeneration });
 });
 
 app.post("/api/reset", (req, res) => {
@@ -36,6 +37,7 @@ app.post("/api/reset", (req, res) => {
   }
   votes = Array.from({ length: TOTAL_QUESTIONS }, () => [0, 0, 0, 0]);
   voted = Array.from({ length: TOTAL_QUESTIONS }, () => ({}));
+  resetGeneration++;
   res.json({ ok: true });
 });
 
