@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>تحدي الضحك - جيل الزوم</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --neon-blue: #00f2ff; --neon-pink: #ff007a; --dark-space: #0b0e14; }
+        body { font-family: 'Cairo', sans-serif; background: var(--dark-space); color: white; margin: 0; padding: 20px; display: flex; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; }
+        
+        #start-screen { text-align: center; }
+        .hero-title { font-size: 3.5rem; color: var(--neon-blue); text-shadow: 0 0 20px var(--neon-blue); margin-bottom: 30px; }
+        .start-btn { background: var(--neon-pink); color: white; border: none; padding: 20px 60px; font-size: 2rem; border-radius: 50px; cursor: pointer; box-shadow: 0 0 30px var(--neon-pink); font-weight: 900; }
+
+        #game-card { background: #1a1f29; width: 95%; max-width: 900px; padding: 30px; border-radius: 30px; text-align: center; border: 2px solid #333; display: none; position: relative; }
+        .question { font-size: 1.8rem; margin: 20px 0; color: #fff; font-weight: 700; }
+
+        .chart-container { display: flex; justify-content: space-around; align-items: flex-end; height: 200px; margin-bottom: 20px; border-bottom: 4px solid #333; background: rgba(0,0,0,0.3); border-radius: 15px; padding: 10px; }
+        .bar-wrapper { width: 22%; display: flex; flex-direction: column; align-items: center; position: relative; }
+        .bar { width: 50px; background: linear-gradient(to top, var(--neon-blue), #7000ff); border-radius: 10px 10px 0 0; transition: height 0.4s ease; height: 0; }
+        .vote-count { position: absolute; top: -35px; font-weight: 900; color: var(--neon-blue); font-size: 1.3rem; }
+        .bar-label { margin-top: 10px; font-size: 0.85rem; height: 40px; color: #999; }
+
+        #pop-comment {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: var(--neon-pink);
+            color: white;
+            padding: 40px;
+            border-radius: 20px;
+            font-size: 2.5rem;
+            font-weight: 900;
+            z-index: 100;
+            box-shadow: 0 0 100px rgba(255, 0, 122, 0.8);
+            pointer-events: none;
+            transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 5px solid white;
+            text-align: center;
+        }
+        #pop-comment.show { transform: translate(-50%, -50%) scale(1); }
+
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        .vote-btn { background: #2a2f3b; color: white; border: 2px solid #444; padding: 15px; border-radius: 15px; cursor: pointer; font-size: 1.1rem; font-family: 'Cairo'; font-weight: 700; }
+        .vote-btn:hover { border-color: var(--neon-blue); color: var(--neon-blue); }
+
+        #final-funny-msg { margin-top: 20px; padding: 20px; background: #fff; color: #000; border-radius: 15px; font-weight: 900; font-size: 1.4rem; display: none; }
+
+        .nav-buttons { margin-top: 30px; display: flex; gap: 15px; justify-content: center; }
+        .nav-btn { background: #444; color: white; border: none; padding: 12px 30px; border-radius: 50px; cursor: pointer; font-size: 1.1rem; font-weight: 900; }
+        .next-btn { background: #00c853; }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <div class="hero-title">جيل الزوم 💻<br>تحدي الضحك</div>
+        <button class="start-btn" onclick="startGame()">إبدأ الآن! 🚀</button>
+    </div>
+
+    <div id="pop-comment"></div>
+
+    <div id="game-card">
+        <h2 id="q-title" style="color: var(--neon-blue)">سؤال 1</h2>
+        <div class="question" id="q-text"></div>
+
+        <div class="chart-container">
+            <div class="bar-wrapper"><div class="bar" id="bar-0"><span class="vote-count" id="count-0">0</span></div><div class="bar-label" id="label-0"></div></div>
+            <div class="bar-wrapper"><div class="bar" id="bar-1"><span class="vote-count" id="count-1">0</span></div><div class="bar-label" id="label-1"></div></div>
+            <div class="bar-wrapper"><div class="bar" id="bar-2"><span class="vote-count" id="count-2">0</span></div><div class="bar-label" id="label-2"></div></div>
+            <div class="bar-wrapper"><div class="bar" id="bar-3"><span class="vote-count" id="count-3">0</span></div><div class="bar-label" id="label-3"></div></div>
+        </div>
+
+        <div class="controls" id="vote-buttons"></div>
+        <div id="final-funny-msg"></div>
+
+        <div class="nav-buttons">
+            <button class="nav-btn" onclick="showFinal()">كشف النتيجة 🔍</button>
+            <button class="nav-btn next-btn" onclick="nextQ()">السؤال التالي ⬅️</button>
+        </div>
+    </div>
+
+<script>
+    const questions = [
+        { q: "ليش مسكرين الكاميرا طول الوقت؟", opt: ["بعدني بالبيجاما", "شكلي بخوف الصبح", "باكل بالسر", "خجلانين من المعلم"], clicks: ["أحلى بيجاما! 😂", "كلنا هيك! 🧟", "صحتين! 🍔", "المعلم بحبكم! ❤️"], msg: "البيجاما هي الزي الرسمي لصف خامس! 👘" },
+        { q: "شو أكثر جملة زهقناها بالزوم؟", opt: ["سامعيني يا جماعة؟", "النت عندي ضعيف", "أي صفحة إحنا؟", "الحصة خلصت؟"], clicks: ["لا مش سامعين! 🔇", "حجة قوية! 📶", "صح النوم! 📖", "لسّا بدري! ⏳"], msg: "أشهر جملة بالتاريخ: 'ألو.. سامعيني؟' 🎤" },
+        { q: "شو بنعمل بس نسمع 'صوت إنذار' وإحنا بالحصة؟", opt: ["منركض عالملجأ", "منسكر الزوم ومنهرب", "منسأل: في حصة؟", "منكمل أكل بالملجأ"], clicks: ["بسرعة! 🏃‍♂️", "هروب ذكي! 💨", "شو هالدحيح! 🤓", "أهم شي الشيبس! 🍿"], msg: "أحلى شي إنكم بتسألوا 'في وظيفة؟' وإحنا بالمأمن! 📢" },
+        { q: "أغرب شي سمعناه من ميكروفون مفتوح؟", opt: ["هوشة بالبيت", "صوت جلي وصحون", "بيبي عم ببكي", "أخوه عم بغني"], clicks: ["يا فضيحة! 😱", "بدنا ناكل! 🍽️", "يا عومري! 👶", "موهبة! 🎤"], msg: "المايك المفتوح ورجانا مواهب العيلة كلها! 🔇" },
+        { q: "شو بتعمل لما المعلم يسألك سؤال صعب؟", opt: ["بعمل حالي 'تجمدت'", "بطلع من الزوم", "المايك خربان", "بختفي ورا الشاشة"], clicks: ["تمثيل 10/10! 🎭", "باي باي! 👋", "حجة قديمة! 🛠️", "وين رحت؟ 👻"], msg: "فجأة بصير النت ضعيف بس وقت الأسئلة! 🌐" },
+        { q: "مين الضيف اللي دايماً بدخل بالكاميرا؟", opt: ["البسة أو الكلب", "أخوي الصغير", "إمي بتنظف", "كل العيلة"], clicks: ["ضيف شرف! 🐱", "بدو يتعلم! 🧒", "يعطيها العافية! 🧹", "أهلاً بالكل! 👨‍👩‍👧"], msg: "أخوكم الصغير صار يستحق علامات معنا! 👶" },
+        { q: "شو هو اللباس الرسمي للزوم؟", opt: ["قميص مدرسة وبيجاما", "شورت وبطانية", "ملابس نوم", "زي ما أنا"], clicks: ["شياكة فوق! ✨", "أهم شي الدفا! 🔥", "نوم تايم! 💤", "على طبيعتك! 😎"], msg: "أهم شي الشياكة فوق، والراحة تحت الطاولة! 👘" },
+        { q: "أكثر شي مش رح نشتاق له هو:", opt: ["صوتك بقطع", "وجع الظهر", "واجبات الكلاس روم", "الامتحانات"], clicks: ["كابوس! 👻", "بدنا حركة! 🤸", "تعبنا! 📝", "باي باي! 🎊"], msg: "جملة 'صوتك بقطع' رح تضل تلاحقنا! 👻" },
+        { q: "مين اللي بسأل عن الصفحة آخر دقيقة؟", opt: ["اللي كان سرحان", "اللي لسا صحي", "اللي ضيع كتابه", "اللي بدو يجنننا"], clicks: ["وين كنت؟ 🧐", "صباح الخير! ☀️", "دوّر منيح! 📚", "حرام عليك! 😭"], msg: "الناس عطلت وإنت بعدك بالصفحة الأولى! 📖" },
+        { q: "شو أول شي رح تعمله بالعطلة؟", opt: ["أنام للظهر", "أرمي التلفون", "أطش مع أصحابي", "أشتاق للمعلم"], clicks: ["أحلى نومة! 🛌", "حرية! 🔓", "انبسطوا! 🎈", "واضح الكذب! 😂"], msg: "الخطة واضحة: النوم ثم النوم! 🛌" },
+        { q: "مين الطالب اللي دايماً بغير خلفية الزوم؟", opt: ["اللي بباريس", "خلفية رعب", "بغيرها كل دقيقة", "بحب الفضاء"], clicks: ["خذنا معك! ✈️", "خوفتنا! 🧛", "رسينا على بر! ⚓", "يا فضائي! 🚀"], msg: "الخلفية بتجنن بس وين وجهك؟ 🌌" },
+        { q: "كيف بنعرف إنه الحصة بدأت؟", opt: ["من الواتساب", "من صوت المعلم", "لما إمي تصحيني", "بالصدفة"], clicks: ["تلفون برن! 🔔", "صوت مألوف! 📢", "شكراً ماما! ❤️", "حظك حلو! 🍀"], msg: "جروب الواتساب صار منبه كوني! 📱" },
+        { q: "شو بتعمل لما يكون عندك امتحان محوسب؟", opt: ["بفتح جوجل", "بسأل القروب", "بصلي تطلع سهلة", "بجاوب وبقول يا رب"], clicks: ["ذكي! 🕵️", "تعاون! 🤝", "آمين! 🙏", "بطل! 💪"], msg: "الامتحانات صارت رياضة أصابع! ⌨️" },
+        { q: "ليش دايماً المايك بخرب وقت القراءة؟", opt: ["عشان ما أقرأ", "خجلان", "صدفة غريبة", "ما بعرف"], clicks: ["واضحة! 😉", "صوتك حلو! 🎤", "يا سبحان الله! ✨", "أكيد! 👌"], msg: "المايك بمرض بس يشوف كتاب العربي! 📚" },
+        { q: "شو أكثر شي بخوف بالتعليم عن بعد؟", opt: ["افتحوا كاميرا", "جاوب يا فلان", "خلص الشحن", "في وظيفة"], clicks: ["رعب! 😱", "يا ويلي! 🆘", "وين الشاحن؟ 🔌", "لاااا! 📉"], msg: "جملة 'أفتح كاميرا' بتعمل لنا أزمة! 😱" },
+        { q: "مين الطالب اللي دايماً بسأل 'في وظيفة؟'", opt: ["المجتهد", "اللي بدو يتأكد", "اللي نسي يكتب", "المنسي"], clicks: ["برافو! 🌟", "شاطر! ✅", "ركز! 🧐", "تذكر! 💡"], msg: "سؤال الوظيفة هو السؤال اللي الكل بكرهه! 📝" },
+        { q: "شو هو المكان المفضل للدراسة؟", opt: ["التخت", "المطبخ", "الصالون", "طاولة الدراسة"], clicks: ["أريح شي! 💤", "قريب عالأكل! 🍕", "قدام التلفزيون! 📺", "مجتهد! 🎓"], msg: "الدراسة عالتخت بتنتهي دايماً بنومة عميقة! 💤" },
+        { q: "شو شعورك تجاه 'الكلاس روم'؟", opt: ["حب من طرف واحد", "علاقة معقدة", "بكره التنبيهات", "أحسن من الشنطة"], clicks: ["يا حرام! 💔", "الله يعينك! 😵", "إزعاج! 🔔", "صح! 👍"], msg: "الكلاس روم صار بيتنا الثاني! 🏠" },
+        { q: "أحلى شي لما المعلم ينسى يسكر 'مشاركة الشاشة'؟", opt: ["منشوف شو ببحث", "منشوف رسائله", "منضحك بالسر", "مننبهه بسرعة"], clicks: ["فضيحة! 😂", "كشفنا السر! 🕵️", "نيالنا! 😎", "يا شاطر! 😇"], msg: "شاشة المعلم دايمًا فيها أسرار! 🖥️" },
+        { q: "كلمة أخيرة للمعلم قبل العطلة؟", opt: ["بنحبك كثير", "بدناش وظائف", "سامحنا", "بنشوفك بخير"], clicks: ["واحنا كمان! ❤️", "وعد! ✋", "مسموحين! ✨", "آمين! 🌈"], msg: "كل عام وأنتم بخير يا أحلى صف! ❤️" }
+    ];
+
+    let cur = 0, v = [0, 0, 0, 0];
+
+    function startGame() {
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('game-card').style.display = 'block';
+        setup();
+    }
+
+    function draw() {
+        let maxV = Math.max(...v, 1);
+        v.forEach((val, i) => {
+            document.getElementById(`bar-${i}`).style.height = (val / (maxV + 1) * 160) + 'px';
+            document.getElementById(`count-${i}`).innerText = val;
+        });
+    }
+
+    function vote(i) { 
+        v[i]++; 
+        draw();
+        const pop = document.getElementById('pop-comment');
+        pop.innerText = questions[cur].clicks[i];
+        pop.classList.add('show');
+        setTimeout(() => pop.classList.remove('show'), 1500);
+    }
+
+    function showFinal() {
+        const m = document.getElementById('final-funny-msg');
+        m.innerText = questions[cur].msg;
+        m.style.display = 'block';
+    }
+
+    function nextQ() {
+        cur++;
+        if(cur >= questions.length) {
+            document.getElementById('game-card').innerHTML = "<h1>مبروك! عطلة سعيدة! ❤️</h1>";
+            return;
+        }
+        v = [0,0,0,0];
+        document.getElementById('final-funny-msg').style.display = 'none';
+        setup();
+    }
+
+    function setup() {
+        const q = questions[cur];
+        document.getElementById('q-title').innerText = "سؤال " + (cur + 1);
+        document.getElementById('q-text').innerText = q.q;
+        const btnBox = document.getElementById('vote-buttons');
+        btnBox.innerHTML = '';
+        q.opt.forEach((o, i) => {
+            document.getElementById(`label-${i}`).innerText = o;
+            const b = document.createElement('button');
+            b.className = 'vote-btn';
+            b.innerText = o;
+            b.onclick = () => vote(i);
+            btnBox.appendChild(b);
+        });
+        draw();
+    }
+</script>
+</body>
+</html>
