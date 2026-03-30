@@ -5,21 +5,27 @@ const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
-// 20 questions, 4 options each — all start at 0
 const TOTAL_QUESTIONS = 20;
 let votes = Array.from({ length: TOTAL_QUESTIONS }, () => [0, 0, 0, 0]);
+// Track who voted: { "questionIndex": { "clientId": optionIndex } }
+let voted = Array.from({ length: TOTAL_QUESTIONS }, () => ({}));
 
 app.get("/api/votes", (_req, res) => {
   res.json(votes);
 });
 
 app.post("/api/vote", (req, res) => {
-  const { question, option } = req.body;
+  const { question, option, clientId } = req.body;
   if (
     question >= 0 && question < votes.length &&
-    option >= 0 && option < 4
+    option >= 0 && option < 4 &&
+    clientId
   ) {
-    votes[question][option]++;
+    // Only allow one vote per client per question
+    if (!(clientId in voted[question])) {
+      votes[question][option]++;
+      voted[question][clientId] = option;
+    }
   }
   res.json(votes);
 });
@@ -29,6 +35,7 @@ app.post("/api/reset", (req, res) => {
     return res.status(403).json({ error: "wrong password" });
   }
   votes = Array.from({ length: TOTAL_QUESTIONS }, () => [0, 0, 0, 0]);
+  voted = Array.from({ length: TOTAL_QUESTIONS }, () => ({}));
   res.json({ ok: true });
 });
 

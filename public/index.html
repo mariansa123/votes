@@ -7,7 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
         :root { --neon-blue: #00f2ff; --neon-pink: #ff007a; --dark-space: #0b0e14; }
-        body { font-family: 'Cairo', sans-serif; background: var(--dark-space); color: white; margin: 0; padding: 20px; display: flex; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; }
+        body { font-family: 'Cairo', sans-serif; background: var(--dark-space); color: white; margin: 0; padding: 20px; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
 
         #role-screen { text-align: center; }
         .role-title { font-size: 3rem; color: var(--neon-blue); text-shadow: 0 0 20px var(--neon-blue); margin-bottom: 40px; }
@@ -21,6 +21,7 @@
         .password-input:focus { outline: none; border-color: var(--neon-pink); }
         .password-submit { background: var(--neon-pink); color: white; border: none; padding: 15px 40px; font-size: 1.3rem; border-radius: 15px; cursor: pointer; font-family: 'Cairo'; font-weight: 900; margin-top: 15px; }
         .password-error { color: #ff4444; margin-top: 10px; display: none; font-weight: 700; }
+        .password-warning { color: #ffaa00; margin-top: 10px; display: none; font-weight: 700; font-size: 0.95rem; }
 
         #start-screen { text-align: center; display: none; }
         .hero-title { font-size: 3.5rem; color: var(--neon-blue); text-shadow: 0 0 20px var(--neon-blue); margin-bottom: 30px; }
@@ -58,13 +59,24 @@
         .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
         .vote-btn { background: #2a2f3b; color: white; border: 2px solid #444; padding: 15px; border-radius: 15px; cursor: pointer; font-size: 1.1rem; font-family: 'Cairo'; font-weight: 700; }
         .vote-btn:hover { border-color: var(--neon-blue); color: var(--neon-blue); }
+        .vote-btn.voted { border-color: var(--neon-pink); color: var(--neon-pink); opacity: 0.7; cursor: default; }
 
         #final-funny-msg { margin-top: 20px; padding: 20px; background: #fff; color: #000; border-radius: 15px; font-weight: 900; font-size: 1.4rem; display: none; }
 
         .nav-buttons { margin-top: 30px; display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; }
         .nav-btn { background: #444; color: white; border: none; padding: 12px 30px; border-radius: 50px; cursor: pointer; font-size: 1.1rem; font-weight: 900; font-family: 'Cairo'; }
         .next-btn { background: #00c853; }
-        .reset-btn { background: #ff4444; display: none; }
+        .prev-btn { background: #2196F3; }
+
+        .q-index-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 25px; padding-top: 20px; border-top: 2px solid #333; }
+        .q-dot { width: 36px; height: 36px; border-radius: 50%; background: #2a2f3b; border: 2px solid #444; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 900; cursor: pointer; transition: 0.3s; color: #999; }
+        .q-dot:hover { border-color: var(--neon-blue); color: var(--neon-blue); }
+        .q-dot.active { background: var(--neon-blue); border-color: var(--neon-blue); color: var(--dark-space); box-shadow: 0 0 15px rgba(0,242,255,0.5); }
+
+        .reset-section { margin-top: 60px; padding-top: 30px; border-top: 2px solid #333; display: none; }
+        .reset-btn { background: #ff4444; color: white; border: none; padding: 12px 30px; border-radius: 50px; cursor: pointer; font-size: 1rem; font-weight: 900; font-family: 'Cairo'; }
+
+        .already-voted-msg { color: #ffaa00; margin-top: 10px; font-weight: 700; font-size: 0.95rem; display: none; }
     </style>
 </head>
 <body>
@@ -80,7 +92,8 @@
     <div id="password-screen">
         <div class="role-title">دخول المعلم</div>
         <div>
-            <input type="password" class="password-input" id="password-input" placeholder="كلمة السر">
+            <input type="text" class="password-input" id="password-input" placeholder="كلمة السر" autocomplete="off">
+            <div class="password-warning" id="password-warning">يرجى الكتابة بالأحرف الإنجليزية فقط!</div>
             <br>
             <button class="password-submit" onclick="submitPassword()">دخول</button>
             <div class="password-error" id="password-error">كلمة السر خاطئة!</div>
@@ -106,12 +119,19 @@
         </div>
 
         <div class="controls" id="vote-buttons"></div>
+        <div class="already-voted-msg" id="already-voted-msg">لقد صوّتت على هذا السؤال</div>
         <div id="final-funny-msg"></div>
 
         <div class="nav-buttons">
+            <button class="nav-btn prev-btn" onclick="prevQ()">السؤال السابق</button>
             <button class="nav-btn" onclick="showFinal()">كشف النتيجة</button>
             <button class="nav-btn next-btn" onclick="nextQ()">السؤال التالي</button>
-            <button class="nav-btn reset-btn" id="reset-btn" onclick="resetVotes()">مسح الأصوات</button>
+        </div>
+
+        <div class="q-index-bar" id="q-index-bar"></div>
+
+        <div class="reset-section" id="reset-section">
+            <button class="reset-btn" onclick="resetVotes()">مسح جميع الأصوات</button>
         </div>
     </div>
 
@@ -143,11 +163,68 @@
     let isTeacher = false;
     let pollTimer = null;
 
+    // Generate or retrieve a unique client ID
+    function getClientId() {
+        let id = localStorage.getItem('vote-client-id');
+        if (!id) {
+            id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+            localStorage.setItem('vote-client-id', id);
+        }
+        return id;
+    }
+    const clientId = getClientId();
+
+    // Track which questions this client has voted on locally
+    function hasVotedLocally(qIndex) {
+        const voted = JSON.parse(localStorage.getItem('voted-questions') || '{}');
+        return qIndex in voted;
+    }
+    function markVotedLocally(qIndex) {
+        const voted = JSON.parse(localStorage.getItem('voted-questions') || '{}');
+        voted[qIndex] = true;
+        localStorage.setItem('voted-questions', JSON.stringify(voted));
+    }
+    function clearVotedLocally() {
+        localStorage.removeItem('voted-questions');
+    }
+
+    // Password input validation
+    const pwInput = document.getElementById('password-input');
+    pwInput.addEventListener('input', function() {
+        const val = this.value;
+        const warning = document.getElementById('password-warning');
+        // Check for non-latin characters (Arabic, Hebrew, etc.)
+        const nonLatin = /[^\x00-\x7F]/.test(val);
+        // Check for uppercase
+        const hasUpper = /[A-Z]/.test(val);
+        // Check for numbers
+        const hasNumbers = /[0-9]/.test(val);
+
+        if (nonLatin) {
+            warning.innerText = 'يرجى الكتابة بالأحرف الإنجليزية فقط!';
+            warning.style.display = 'block';
+        } else if (hasUpper || hasNumbers) {
+            warning.innerText = 'أحرف صغيرة فقط، بدون أرقام';
+            warning.style.display = 'block';
+        } else {
+            warning.style.display = 'none';
+        }
+
+        // Auto-lowercase and strip numbers/non-latin
+        this.value = val.toLowerCase().replace(/[^a-z]/g, '');
+
+        document.getElementById('password-error').style.display = 'none';
+    });
+
+    pwInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') submitPassword();
+    });
+
     function chooseRole(role) {
         document.getElementById('role-screen').style.display = 'none';
         if (role === 'teacher') {
             document.getElementById('password-screen').style.display = 'block';
-            document.getElementById('password-input').focus();
+            pwInput.focus();
         } else {
             isTeacher = false;
             document.getElementById('start-screen').style.display = 'block';
@@ -155,7 +232,7 @@
     }
 
     function submitPassword() {
-        const pw = document.getElementById('password-input').value;
+        const pw = pwInput.value;
         if (pw === 'marian') {
             isTeacher = true;
             document.getElementById('password-screen').style.display = 'none';
@@ -165,18 +242,34 @@
         }
     }
 
-    document.getElementById('password-input').addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') submitPassword();
-    });
-
     function startGame() {
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('game-card').style.display = 'block';
         if (isTeacher) {
-            document.getElementById('reset-btn').style.display = 'inline-block';
+            document.getElementById('reset-section').style.display = 'block';
         }
+        buildIndexBar();
         setup();
         startPolling();
+    }
+
+    function buildIndexBar() {
+        const bar = document.getElementById('q-index-bar');
+        bar.innerHTML = '';
+        for (let i = 0; i < questions.length; i++) {
+            const dot = document.createElement('div');
+            dot.className = 'q-dot' + (i === cur ? ' active' : '');
+            dot.innerText = i + 1;
+            dot.onclick = () => goToQ(i);
+            bar.appendChild(dot);
+        }
+    }
+
+    function updateIndexBar() {
+        const dots = document.querySelectorAll('.q-dot');
+        dots.forEach((dot, i) => {
+            dot.className = 'q-dot' + (i === cur ? ' active' : '');
+        });
     }
 
     function draw(v) {
@@ -188,18 +281,38 @@
     }
 
     function vote(i) {
+        if (hasVotedLocally(cur)) return;
+
         fetch('/api/vote', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question: cur, option: i })
+            body: JSON.stringify({ question: cur, option: i, clientId: clientId })
         })
         .then(r => r.json())
-        .then(allVotes => draw(allVotes[cur]));
+        .then(allVotes => {
+            draw(allVotes[cur]);
+            markVotedLocally(cur);
+            updateVoteUI();
+        });
 
         const pop = document.getElementById('pop-comment');
         pop.innerText = questions[cur].clicks[i];
         pop.classList.add('show');
         setTimeout(() => pop.classList.remove('show'), 1500);
+    }
+
+    function updateVoteUI() {
+        const btns = document.querySelectorAll('.vote-btn');
+        const alreadyVoted = hasVotedLocally(cur);
+        const msg = document.getElementById('already-voted-msg');
+        msg.style.display = alreadyVoted ? 'block' : 'none';
+        btns.forEach(b => {
+            if (alreadyVoted) {
+                b.classList.add('voted');
+            } else {
+                b.classList.remove('voted');
+            }
+        });
     }
 
     function fetchVotes() {
@@ -219,13 +332,22 @@
         m.style.display = 'block';
     }
 
+    function goToQ(index) {
+        cur = index;
+        document.getElementById('final-funny-msg').style.display = 'none';
+        setup();
+    }
+
     function nextQ() {
+        if (cur >= questions.length - 1) return;
         cur++;
-        if (cur >= questions.length) {
-            document.getElementById('game-card').innerHTML = "<h1>مبروك! عطلة سعيدة! ❤️</h1>";
-            if (pollTimer) clearInterval(pollTimer);
-            return;
-        }
+        document.getElementById('final-funny-msg').style.display = 'none';
+        setup();
+    }
+
+    function prevQ() {
+        if (cur <= 0) return;
+        cur--;
         document.getElementById('final-funny-msg').style.display = 'none';
         setup();
     }
@@ -237,7 +359,11 @@
             body: JSON.stringify({ password: 'marian' })
         })
         .then(r => r.json())
-        .then(() => fetchVotes());
+        .then(() => {
+            clearVotedLocally();
+            updateVoteUI();
+            fetchVotes();
+        });
     }
 
     function setup() {
@@ -254,6 +380,8 @@
             b.onclick = () => vote(i);
             btnBox.appendChild(b);
         });
+        updateIndexBar();
+        updateVoteUI();
         fetchVotes();
     }
 </script>
